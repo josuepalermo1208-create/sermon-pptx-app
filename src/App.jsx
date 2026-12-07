@@ -15,6 +15,8 @@ const SLIDE_BACKGROUND_PRESETS = [
   { name: "Carbón", value: "#262626" },
 ];
 
+const THEME_BACKGROUND_PRESET = "theme";
+
 const THEME_TITLE_COLORS = {
   wine: "#7B1F1F",
   blue: "#1E3A8A",
@@ -24,6 +26,20 @@ const THEME_TITLE_COLORS = {
   black: "#000000",
   brown: "#64483C",
 };
+
+function getThemeTint(themeColor) {
+  const hexColor = themeColor.startsWith("#")
+    ? themeColor.slice(1)
+    : (THEME_TITLE_COLORS[themeColor] || THEME_TITLE_COLORS.wine).slice(1);
+  const channels = hexColor.match(/.{2}/g) || ["8B", "1A", "1A"];
+  return `#${channels
+    .map((channel) => {
+      const tint = Math.round(Number.parseInt(channel, 16) * 0.1 + 255 * 0.9);
+      return tint.toString(16).padStart(2, "0");
+    })
+    .join("")
+    .toUpperCase()}`;
+}
 
 // Default font settings for different slide elements
 const DEFAULT_FONT_SETTINGS = {
@@ -77,7 +93,7 @@ function App() {
   const [markerColorMode, setMarkerColorMode] = useState("theme");
   const [customMarkerColor, setCustomMarkerColor] = useState("#7B1F1F");
   const [slideDesign, setSlideDesign] = useState("classic");
-  const [slideBackground, setSlideBackground] = useState("#FFFFFF");
+  const [slideBackground, setSlideBackground] = useState(THEME_BACKGROUND_PRESET);
   const [fontSettings, setFontSettings] = useState(DEFAULT_FONT_SETTINGS);
 
   const [imageFormat, setImageFormat] = useState("jpg");
@@ -406,21 +422,20 @@ function App() {
   const titleColor = titleColorMode === "custom"
     ? customTitleColor
     : titleColorMode === "theme"
-      ? slideDesign === "formal"
-        ? "#334155"
-        : themeColor.startsWith("#")
-          ? themeColor
-          : THEME_TITLE_COLORS[themeColor] || THEME_TITLE_COLORS.wine
+      ? themeColor.startsWith("#")
+        ? themeColor
+        : THEME_TITLE_COLORS[themeColor] || THEME_TITLE_COLORS.wine
       : "#000000";
   const headingColor = headingColorMode === "custom"
     ? customHeadingColor
     : headingColorMode === "theme"
-      ? slideDesign === "formal"
-        ? "#334155"
-        : themeColor.startsWith("#")
-          ? themeColor
-          : THEME_TITLE_COLORS[themeColor] || THEME_TITLE_COLORS.wine
+      ? themeColor.startsWith("#")
+        ? themeColor
+        : THEME_TITLE_COLORS[themeColor] || THEME_TITLE_COLORS.wine
       : "#000000";
+  const activeSlideBackground = slideBackground === THEME_BACKGROUND_PRESET
+    ? getThemeTint(themeColor)
+    : slideBackground;
 
   const autoFileName =
     sermon.title
@@ -655,7 +670,7 @@ function App() {
         titleColor,
         headingColor,
         slideDesign,
-        slideBackground,
+        slideBackground: activeSlideBackground,
         fontSettings,
         sectionPointLimit,
         romanColorMode,
@@ -1066,7 +1081,7 @@ function App() {
                 >
                   <span className="design-swatch design-swatch-classic" />
                   <span>
-                    <strong>Clásico</strong>
+                    <strong>Diseño 1</strong>
                     <small>Ordenado y tradicional</small>
                   </span>
                 </button>
@@ -1077,26 +1092,25 @@ function App() {
                 >
                   <span className="design-swatch design-swatch-modern" />
                   <span>
-                    <strong>Moderno</strong>
+                    <strong>Diseño 2</strong>
                     <small>Limpio y contemporáneo</small>
                   </span>
                 </button>
                 <button
                   type="button"
-                  className={`design-option ${slideDesign === "formal" ? "active" : ""}`}
-                  onClick={() => setSlideDesign("formal")}
+                  className={`design-option ${slideDesign === "template" ? "active" : ""}`}
+                  onClick={() => setSlideDesign("template")}
                 >
-                  <span className="design-swatch design-swatch-formal" />
+                  <span className="design-swatch design-swatch-template" />
                   <span>
-                    <strong>Formal</strong>
-                    <small>Monocromático y sobrio</small>
+                    <strong>Diseño 3</strong>
+                    <small>Encabezado y pie temáticos</small>
                   </span>
                 </button>
               </div>
             </div>
 
-            {slideDesign !== "formal" && (
-              <div className="settings-card">
+            <div className="settings-card">
                 <h3 className="card-title">
                   Tema de color
                 </h3>
@@ -1261,8 +1275,7 @@ function App() {
                     />
                   </label>
                 </div>
-              </div>
-            )}
+            </div>
 
             <div className="config-section-heading">
               <span>Colores del texto</span>
@@ -1377,6 +1390,19 @@ function App() {
             <div className="settings-card slide-background-card">
               <h3 className="card-title">Fondo de diapositiva</h3>
               <div className="background-grid">
+                <button
+                  type="button"
+                  className={`background-option ${slideBackground === THEME_BACKGROUND_PRESET ? "active" : ""}`}
+                  onClick={() => setSlideBackground(THEME_BACKGROUND_PRESET)}
+                  aria-label="Fondo con tono suave del tema"
+                  aria-pressed={slideBackground === THEME_BACKGROUND_PRESET}
+                >
+                  <span
+                    className="background-swatch"
+                    style={{ backgroundColor: getThemeTint(themeColor) }}
+                  />
+                  <span>Tono suave del tema</span>
+                </button>
                 {SLIDE_BACKGROUND_PRESETS.map((preset) => (
                   <button
                     type="button"
@@ -1384,17 +1410,18 @@ function App() {
                     className={`background-option ${slideBackground === preset.value ? "active" : ""}`}
                     onClick={() => setSlideBackground(preset.value)}
                     aria-label={`Fondo ${preset.name}`}
+                    aria-pressed={slideBackground === preset.value}
                   >
                     <span className="background-swatch" style={{ backgroundColor: preset.value }} />
                     <span>{preset.name}</span>
                   </button>
                 ))}
-                <label className={`background-option custom-background-option ${!SLIDE_BACKGROUND_PRESETS.some((preset) => preset.value === slideBackground) ? "active" : ""}`}>
-                  <span className="background-swatch custom-background-swatch" style={{ backgroundColor: slideBackground }} />
+                <label className={`background-option custom-background-option ${slideBackground !== THEME_BACKGROUND_PRESET && !SLIDE_BACKGROUND_PRESETS.some((preset) => preset.value === slideBackground) ? "active" : ""}`}>
+                  <span className="background-swatch custom-background-swatch" style={{ backgroundColor: activeSlideBackground }} />
                   <span>Personalizado</span>
                   <input
                     type="color"
-                    value={slideBackground}
+                    value={activeSlideBackground}
                     onChange={(event) => setSlideBackground(event.target.value.toUpperCase())}
                     aria-label="Elegir fondo personalizado"
                   />
@@ -1497,7 +1524,7 @@ function App() {
                 customMarkerColor={customMarkerColor}
                 footer={footerMsg}
                 themeColor={themeColor}
-                slideBackground={slideBackground}
+                slideBackground={activeSlideBackground}
                 slideFormat={slideFormat}
                 slideDesign={slideDesign}
                 fontSettings={fontSettings}
@@ -1533,7 +1560,7 @@ function App() {
                     useBullets={true}
                     footer={`TEMA: ${sermonTitleForFooter}`}
                     themeColor={themeColor}
-                    slideBackground={slideBackground}
+                    slideBackground={activeSlideBackground}
                     slideFormat={slideFormat}
                     slideDesign={slideDesign}
                     fontSettings={fontSettings}
@@ -1578,7 +1605,7 @@ function App() {
                       startNumber={chunkStartNumber}
                       footer={`TEMA: ${sermonTitleForFooter}`}
                       themeColor={themeColor}
-                      slideBackground={slideBackground}
+                      slideBackground={activeSlideBackground}
                       slideFormat={slideFormat}
                       slideDesign={slideDesign}
                       fontSettings={fontSettings}
@@ -1627,7 +1654,7 @@ function App() {
                     useBullets={true}
                     footer={`TEMA: ${sermonTitleForFooter}`}
                     themeColor={themeColor}
-                    slideBackground={slideBackground}
+                    slideBackground={activeSlideBackground}
                     slideFormat={slideFormat}
                     slideDesign={slideDesign}
                     fontSettings={fontSettings}
@@ -1869,9 +1896,9 @@ I.TEXTO DEL ENCABEZADO`}</pre>
                   <li><strong>Mensaje inferior:</strong> cambia el texto del pie.</li>
                   <li><strong>Tamaño de diapositiva:</strong> elige 16:9 o 4:3.</li>
                   <li><strong>Puntos por sección:</strong> limita cuántos puntos caben en una diapositiva.</li>
-                  <li><strong>Diseño de diapositiva:</strong> selecciona Clásico, Moderno o Formal.</li>
+                  <li><strong>Diseño de diapositiva:</strong> selecciona Clásico, Moderno o Plantilla. Esta última usa encabezados temáticos, ajusta automáticamente el contraste del título y los encabezados, y combina el color de los números romanos con estos.</li>
                   <li><strong>Tema de color:</strong> cambia la paleta cuando el diseño lo permite.</li>
-                  <li><strong>Fondo de diapositiva:</strong> elige un color sólido o define uno personalizado.</li>
+                  <li><strong>Fondo de diapositiva:</strong> elige un color sólido, define uno personalizado o usa un tono suave que se actualiza según el tema de color.</li>
                   <li><strong>Tipografía:</strong> modifica fuente y tamaño por tipo de texto.</li>
                 </ul>
               </section>
@@ -1932,7 +1959,7 @@ I.TEXTO DEL ENCABEZADO`}</pre>
               <section className="manual-section">
                 <h3>Acerca de la aplicación</h3>
                 <p><strong>Nombre:</strong> Sermon Slider</p>
-                <p><strong>Versión:</strong> 2.2.0</p>
+                <p><strong>Versión:</strong> 2.2.1</p>
                 <p><strong>Descripción:</strong> Una herramienta para crear presentaciones de sermones de manera sencilla y eficiente.</p>
               </section>
 

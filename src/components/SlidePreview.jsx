@@ -79,16 +79,23 @@ function SlidePreview({
   const colors = themeColor.startsWith("#")
     ? { dark: themeColor, accent: themeColor, text: themeColor }
     : THEMES[themeColor] || THEMES.wine;
-  const palette = slideDesign === "formal"
-    ? { dark: "#334155", accent: "#64748B", text: "#334155" }
-    : colors;
+  const palette = colors;
   const textColor = getContrastText(slideBackground);
+  const templateHeaderTextColor = getContrastText(palette.dark);
+  const templateTitleColor = slideDesign === "template"
+    ? templateHeaderTextColor
+    : titleColor;
+  const templateHeadingColor = slideDesign === "template"
+    ? templateHeaderTextColor
+    : headingColor;
   const accentColor = getReadableColor(slideBackground, palette.text);
-  const romanColor = romanColorMode === "custom"
-    ? customRomanColor
-    : romanColorMode === "black"
-      ? "#000000"
-      : accentColor;
+  const romanColor = slideDesign === "template"
+    ? templateHeadingColor
+    : romanColorMode === "custom"
+      ? customRomanColor
+      : romanColorMode === "black"
+        ? "#000000"
+        : accentColor;
   const markerColor = markerColorMode === "custom"
     ? customMarkerColor
     : markerColorMode === "black"
@@ -106,6 +113,30 @@ function SlidePreview({
       ? 16 / 9
       : 4 / 3;
 
+  const headingText = `${roman ? `${roman}. ` : ""}${title}`;
+  const headingCharsPerLine = slideFormat === "widescreen" ? 38 : 30;
+  const estimatedHeadingLines = Math.max(
+    1,
+    headingText.split("\n").reduce(
+      (total, line) => total + Math.max(1, Math.ceil(line.length / headingCharsPerLine)),
+      0,
+    ),
+  );
+  const previewHeight = (slideFormat === "widescreen" ? 950 : 720) / slideRatio;
+  const baseHeadingFontSize = typography.heading.fontSize * 0.55;
+  const fixedHeaderHeight = previewHeight * 0.163;
+  const templateHeadingFontSize = Math.max(
+    Math.min(baseHeadingFontSize, 18),
+    Math.min(
+      baseHeadingFontSize,
+      (fixedHeaderHeight - 6) / (estimatedHeadingLines * 1.3),
+    ),
+  );
+  const templateHeaderHeight = Math.max(
+    fixedHeaderHeight,
+    estimatedHeadingLines * templateHeadingFontSize * 1.3 + 10,
+  );
+
   const slideStyle = {
     width: "100%",
     aspectRatio:
@@ -119,11 +150,12 @@ function SlidePreview({
 
     margin:
       "0 auto",
-    borderTop: slideDesign === "classic"
-      ? undefined
-      : `8px solid ${palette.dark}`,
+    borderTop: undefined,
     backgroundColor: slideBackground,
     color: textColor,
+    "--modern-accent": accentColor,
+    "--template-header": palette.dark,
+    "--template-header-height": `${(templateHeaderHeight / previewHeight) * 100}%`,
   };
   return (
     <div
@@ -160,7 +192,7 @@ function SlidePreview({
             style={{
               fontFamily: typography.coverTitle.fontFace,
               fontSize: previewFontSize("coverTitle", 0.5),
-              color: titleColor,
+              color: templateTitleColor,
               whiteSpace: "pre-line",
             }}
           >
@@ -188,8 +220,10 @@ function SlidePreview({
                   className="slide-section-title"
                   style={{
                     fontFamily: typography.heading.fontFace,
-                    fontSize: previewFontSize("heading", 0.55),
-                    color: headingColor,
+                    fontSize: slideDesign === "template"
+                      ? `${templateHeadingFontSize}px`
+                      : previewFontSize("heading", 0.55),
+                    color: templateHeadingColor,
                   }}
                 >
                   {roman && (
@@ -317,7 +351,7 @@ function SlidePreview({
           color: getContrastText(palette.dark),
         }}
       >
-        {footer}
+        {slideDesign === "template" ? footer.replace(/^TEMA:/, "TEMA:") : footer}
       </div>
     </div>
   );

@@ -170,29 +170,32 @@ export async function generatePPTX({
         },
     };
 
-    const selectedTheme = slideDesign === "formal"
+    const selectedTheme = themeColor.startsWith("#")
         ? {
-            dark: "334155",
-            redText: "334155",
+            dark: toPptxColor(themeColor),
+            accent: toPptxColor(themeColor),
+            redText: toPptxColor(themeColor),
         }
-        : themeColor.startsWith("#")
-            ? {
-                dark: toPptxColor(themeColor),
-                accent: toPptxColor(themeColor),
-                redText: toPptxColor(themeColor),
-            }
-            : THEMES[themeColor] || THEMES.wine;
+        : THEMES[themeColor] || THEMES.wine;
 
     const isModern = slideDesign === "modern";
+    const isTemplate = slideDesign === "template";
     const textColor = toPptxColor(getContrastText(slideBackground));
-    const titleHeadingColor = toPptxColor(headingColor);
-    const coverTitleColor = toPptxColor(titleColor);
+    const templateHeaderTextColor = toPptxColor(getContrastText(`#${selectedTheme.dark}`));
+    const titleHeadingColor = isTemplate
+        ? templateHeaderTextColor
+        : toPptxColor(headingColor);
+    const coverTitleColor = isTemplate
+        ? templateHeaderTextColor
+        : toPptxColor(titleColor);
     const accentColor = toPptxColor(getReadableColor(slideBackground, `#${selectedTheme.redText}`));
-    const romanMarkerColor = romanColorMode === "custom"
-        ? toPptxColor(customRomanColor)
-        : romanColorMode === "black"
-            ? "000000"
-            : accentColor;
+    const romanMarkerColor = isTemplate
+        ? templateHeaderTextColor
+        : romanColorMode === "custom"
+            ? toPptxColor(customRomanColor)
+            : romanColorMode === "black"
+                ? "000000"
+                : accentColor;
     const listMarkerColor = markerColorMode === "custom"
         ? toPptxColor(customMarkerColor)
         : markerColorMode === "black"
@@ -223,6 +226,31 @@ export async function generatePPTX({
 
     function addFooter(slide, text) {
         const normalizedText = text.replace(/\s*\n\s*/g, " ");
+        if (isTemplate) {
+            const templateText = normalizedText.replace(/^TEMA:/, "Tema:");
+            slide.addShape("rect", {
+                x: SLIDE_W * 0.056,
+                y: SLIDE_H - 0.48,
+                w: SLIDE_W * 0.888,
+                h: 0.012,
+                fill: { color: COLORS.dark },
+                line: { color: COLORS.dark },
+            });
+            slide.addText(templateText, {
+                x: SLIDE_W * 0.056,
+                y: SLIDE_H - 0.42,
+                w: SLIDE_W * 0.888,
+                h: 0.32,
+                align: "center",
+                valign: "mid",
+                fontFace: typography.footer.fontFace,
+                fontSize: typography.footer.fontSize,
+                color: COLORS.text,
+                margin: 0,
+            });
+            return;
+        }
+
         slide.addShape("rect", {
             x: 0,
             y: SLIDE_H - 0.55,
@@ -252,6 +280,30 @@ export async function generatePPTX({
         });
     }
 
+    function addTemplateHeader(slide, height = 1.22) {
+        slide.addShape("rect", {
+            x: 0,
+            y: 0,
+            w: SLIDE_W,
+            h: height,
+            fill: { color: COLORS.dark },
+            line: { color: COLORS.dark },
+        });
+    }
+
+    function addModernItemAccent(slide, x, y, height) {
+        if (!isModern) return;
+
+        slide.addShape("rect", {
+            x,
+            y,
+            w: 0.04,
+            h: Math.max(height, 0.32),
+            fill: { color: COLORS.accent },
+            line: { color: COLORS.accent },
+        });
+    }
+
     // ----------------------
     // PORTADA
     // ----------------------
@@ -262,25 +314,26 @@ export async function generatePPTX({
             color: toPptxColor(slideBackground),
         };
 
-        if (isModern) {
+        if (isTemplate) {
             slide.addShape("rect", {
                 x: 0,
                 y: 0,
                 w: SLIDE_W,
-                h: 0.18,
+                h: SLIDE_H * 0.647,
                 fill: { color: COLORS.dark },
                 line: { color: COLORS.dark },
             });
+        } else if (isModern) {
             slide.addShape("rect", {
-                x: 0,
-                y: 0.18,
-                w: SLIDE_W,
-                h: 0.04,
+                x: (SLIDE_W - 0.8) / 2,
+                y: 1.35,
+                w: 0.8,
+                h: 0.06,
                 fill: { color: COLORS.accent },
                 line: { color: COLORS.accent },
             });
         } else {
-            // Barras laterales del diseño clásico y formal.
+            // Barras laterales del diseño clásico.
             // slide.addShape("rect", {
             //     x: 0,
             //     y: 0,
@@ -306,13 +359,15 @@ export async function generatePPTX({
         slide.addText(
             coverTitle,
             {
-                x: isModern ? 1.0 : 1.2,
-                y: 2.1 - (coverTitleHeight - 1) / 2,
-                w: SLIDE_W - 2.2,
+                x: isTemplate ? 0.5 : isModern ? 1.1 : 1.2,
+                y: isTemplate
+                    ? 3.05 - (coverTitleHeight - 1) / 2
+                    : (isModern ? 2.15 : 2.1) - (coverTitleHeight - 1) / 2,
+                w: SLIDE_W - (isTemplate ? 1 : 2.2),
                 h: coverTitleHeight,
                 fontFace: typography.coverTitle.fontFace,
                 fontSize: typography.coverTitle.fontSize,
-                bold: true,
+                bold: !isTemplate,
                 align: "center",
                 color: COLORS.title,
                 valign: "mid",
@@ -323,14 +378,14 @@ export async function generatePPTX({
         slide.addText(
             sermon.reference || "",
             {
-                x: 2.0,
-                y: 5.2,
-                w: SLIDE_W - 4,
+                x: isTemplate ? 0.8 : 2.0,
+                y: isTemplate ? 5.1 : isModern ? 4.65 : 5.2,
+                w: SLIDE_W - (isTemplate ? 1.6 : 4),
                 h: 0.4,
                 align: "center",
                 fontFace: typography.reference.fontFace,
                 fontSize: typography.reference.fontSize,
-                color: COLORS.gray,
+                color: isTemplate ? COLORS.text : COLORS.gray,
                 charSpacing: 2,
             }
         );
@@ -358,31 +413,33 @@ export async function generatePPTX({
             };
 
             if (!hideTitle) {
+                if (isTemplate) addTemplateHeader(slide);
                 slide.addText(
                     "INTRODUCCIÓN",
                     {
-                        x: 0.5,
-                        y: 0.3,
-                        w: SLIDE_W - 1,
-                        h: 0.4,
+                        x: isTemplate ? 0.78 : isModern ? 0.7 : 0.5,
+                        y: isTemplate ? 0.22 : isModern ? 0.42 : 0.3,
+                        w: SLIDE_W - (isTemplate ? 1.56 : isModern ? 1.4 : 1),
+                        h: isTemplate ? 0.75 : 0.4,
                         fontFace: typography.heading.fontFace,
                         fontSize: typography.heading.fontSize,
-                        bold: true,
+                        bold: !isTemplate,
                         color: COLORS.heading,
+                        align: isTemplate ? "left" : isModern ? "center" : "left",
                     }
                 );
 
-                slide.addShape("rect", {
-                    x: 0.5,
-                    y: 0.9,
-                    w: SLIDE_W - 1,
-                    h: 0.03,
+                if (!isTemplate) slide.addShape("rect", {
+                    x: isModern ? (SLIDE_W - 0.8) / 2 : 0.5,
+                    y: isModern ? 1.02 : 0.9,
+                    w: isModern ? 0.8 : SLIDE_W - 1,
+                    h: isModern ? 0.05 : 0.03,
                     fill: { color: isModern ? COLORS.accent : COLORS.dark },
                     line: { color: isModern ? COLORS.accent : COLORS.dark },
                 });
             }
 
-            let y = hideTitle ? 0.35 : 1.15;
+            let y = hideTitle ? 0.35 : isTemplate ? 1.8 : isModern ? 1.3 : 1.15;
 
             itemsChunk.forEach(item => {
 
@@ -417,14 +474,15 @@ export async function generatePPTX({
                         }
                         : null;
 
+                addModernItemAccent(slide, 0.78, y, item.height);
                 slide.addText(
                     marker
                         ? [marker, { text: contentText, options: { color: COLORS.text } }]
                         : [{ text: contentText, options: { color: COLORS.text } }],
                     {
-                        x: 0.8,
+                        x: isTemplate ? 0.78 : isModern ? 1.0 : 0.8,
                         y,
-                        w: SLIDE_W - 1.4,
+                        w: SLIDE_W - (isTemplate ? 1.56 : isModern ? 2 : 1.4),
                         h: item.height,
                         fontFace: typography.content.fontFace,
                         fontSize: typography.content.fontSize,
@@ -466,7 +524,8 @@ export async function generatePPTX({
                 color: toPptxColor(slideBackground),
             };
 
-            let dividerY = 0.2;
+            let dividerY = isTemplate ? 1.22 : 0.2;
+            let templateHeaderHeight = 1.22;
 
             if (!hideTitle) {
                 const sectionTitle =
@@ -479,32 +538,45 @@ export async function generatePPTX({
                         ? 38
                         : 30;
 
-                const estimatedTitleLines =
-                    Math.max(
-                        1,
-                        Math.ceil(
-                            sectionTitle.length /
-                            titleCharsPerLine
-                        )
-                    );
+                const estimatedTitleLines = Math.max(
+                    1,
+                    sectionTitle.split("\n").reduce(
+                        (total, line) => total + Math.max(1, Math.ceil(line.length / titleCharsPerLine)),
+                        0,
+                    ),
+                );
 
-                const titleHeight =
-                    Math.max(
-                        0.55,
-                        estimatedTitleLines * 0.38
-                    );
+                const templateBaseFontSize = Math.min(
+                    typography.heading.fontSize,
+                    estimatedTitleLines > 1 ? 32 : 40,
+                );
+                const templateHeadingFontSize = Math.max(
+                    Math.min(templateBaseFontSize, 18),
+                    Math.min(
+                        templateBaseFontSize,
+                        (1.08 * 72) / (estimatedTitleLines * 1.3),
+                    ),
+                );
+                templateHeaderHeight = Math.max(
+                    1.22,
+                    (estimatedTitleLines * templateHeadingFontSize * 1.3) / 72 + 0.14,
+                );
+                const titleHeight = isTemplate
+                    ? templateHeaderHeight - 0.14
+                    : Math.max(0.55, estimatedTitleLines * 0.38);
 
-                dividerY =
-                    0.35 +
-                    titleHeight +
-                    0.08;
+                if (isTemplate) addTemplateHeader(currentSlide, templateHeaderHeight);
+
+                dividerY = isTemplate
+                    ? 1.22
+                    : (isModern ? 0.42 : 0.35) + titleHeight + 0.08;
 
                 const sectionTitleParts = section.num
                     ? [
                         {
                             text: `${section.num}. `,
                             options: {
-                                bold: true,
+                                bold: !isTemplate,
                                 color: COLORS.roman,
                             },
                         },
@@ -520,7 +592,7 @@ export async function generatePPTX({
                             text: section.title + (section.ref ? ` (${section.ref})` : ""),
                             options: {
                                 color: COLORS.heading,
-                                bold: true,
+                                bold: !isTemplate,
                             },
                         },
                     ];
@@ -528,27 +600,31 @@ export async function generatePPTX({
                 currentSlide.addText(
                     sectionTitleParts,
                     {
-                        x: isModern ? 0.85 : 0.7,
-                        y: 0.35,
-                        w: SLIDE_W - 1,
+                        x: isTemplate ? 0.78 : 0.7,
+                        y: isTemplate ? 0.07 : isModern ? 0.42 : 0.35,
+                        w: SLIDE_W - (isTemplate ? 1.56 : isModern ? 1.4 : 1),
                         h: titleHeight,
                         fontFace: typography.heading.fontFace,
-                        fontSize: estimatedTitleLines > 1
-                            ? Math.min(typography.heading.fontSize, 32)
-                            : typography.heading.fontSize,
-                        bold: true,
+                        fontSize: isTemplate
+                            ? templateHeadingFontSize
+                            : estimatedTitleLines > 1
+                                ? Math.min(typography.heading.fontSize, 32)
+                                : typography.heading.fontSize,
+                        bold: !isTemplate,
                         breakLine: true,
                         margin: 0,
+                        ...(isTemplate ? { valign: "mid" } : {}),
+                        align: isTemplate ? "left" : isModern ? "center" : "left",
                     }
                 );
 
-                currentSlide.addShape(
+                if (!isTemplate) currentSlide.addShape(
                     "rect",
                     {
-                        x: 0.5,
+                        x: isModern ? (SLIDE_W - 0.8) / 2 : 0.5,
                         y: dividerY,
-                        w: SLIDE_W - 1,
-                        h: 0.03,
+                        w: isModern ? 0.8 : SLIDE_W - 1,
+                        h: isModern ? 0.05 : 0.03,
                         fill: {
                             color: isModern ? COLORS.accent : COLORS.dark,
                         },
@@ -564,7 +640,11 @@ export async function generatePPTX({
                 `TEMA: ${sermon.title}`
             );
 
-            topY = hideTitle ? 0.35 : dividerY + 0.28;
+            topY = hideTitle
+                ? 0.35
+                : isTemplate
+                    ? templateHeaderHeight + 0.58
+                    : dividerY + (isModern ? 0.35 : 0.28);
 
             bottomLimit =
                 SLIDE_H - 0.9;
@@ -664,11 +744,13 @@ export async function generatePPTX({
                     ? item.number
                     : itemNumber;
 
+            addModernItemAccent(currentSlide, 0.62, y, totalHeight);
+
             if (isBullet || isNumbered) {
                 currentSlide.addText(
                     isBullet ? "\u2022" : `${itemNumberToShow}.`,
                     {
-                        x: 0.9,
+                        x: isModern ? 0.8 : 0.9,
                         y,
                         w: 0.35,
                         h: textHeight,
@@ -691,9 +773,13 @@ export async function generatePPTX({
             currentSlide.addText(
                 item.text,
                 {
-                    x: isBullet || isNumbered ? 1.35 : 0.9,
+                    x: isBullet || isNumbered
+                        ? (isModern ? 1.25 : 1.35)
+                        : (isModern ? 0.8 : 0.9),
                     y,
-                    w: isBullet || isNumbered ? SLIDE_W - 2 : SLIDE_W - 1.4,
+                    w: isBullet || isNumbered
+                        ? SLIDE_W - (isModern ? 2.05 : 2)
+                        : SLIDE_W - 1.4,
                     h: textHeight,
                     fontFace: typography.content.fontFace,
                     fontSize: typography.content.fontSize,
@@ -761,31 +847,33 @@ export async function generatePPTX({
             };
 
             if (!hideTitle) {
+                if (isTemplate) addTemplateHeader(slide);
                 slide.addText(
                     "CONCLUSIÓN",
                     {
-                        x: 0.5,
-                        y: 0.3,
-                        w: SLIDE_W - 1,
-                        h: 0.4,
+                        x: isTemplate ? 0.78 : isModern ? 0.7 : 0.5,
+                        y: isTemplate ? 0.22 : isModern ? 0.42 : 0.3,
+                        w: SLIDE_W - (isTemplate ? 1.56 : isModern ? 1.4 : 1),
+                        h: isTemplate ? 0.75 : 0.4,
                         fontFace: typography.heading.fontFace,
                         fontSize: typography.heading.fontSize,
-                        bold: true,
+                        bold: !isTemplate,
                         color: COLORS.heading,
+                        align: isTemplate ? "left" : isModern ? "center" : "left",
                     }
                 );
 
-                slide.addShape("rect", {
-                    x: 0.5,
-                    y: 0.9,
-                    w: SLIDE_W - 1,
-                    h: 0.03,
-                    fill: { color: COLORS.dark },
-                    line: { color: COLORS.dark },
+                if (!isTemplate) slide.addShape("rect", {
+                    x: isModern ? (SLIDE_W - 0.8) / 2 : 0.5,
+                    y: isModern ? 1.02 : 0.9,
+                    w: isModern ? 0.8 : SLIDE_W - 1,
+                    h: isModern ? 0.05 : 0.03,
+                    fill: { color: isModern ? COLORS.accent : COLORS.dark },
+                    line: { color: isModern ? COLORS.accent : COLORS.dark },
                 });
             }
 
-            let y = hideTitle ? 0.35 : 1.15;
+            let y = hideTitle ? 0.35 : isTemplate ? 1.8 : isModern ? 1.3 : 1.15;
 
             itemsChunk.forEach(item => {
 
@@ -819,12 +907,13 @@ export async function generatePPTX({
                         }
                         : null;
 
+                addModernItemAccent(slide, 0.78, y, item.height);
                 slide.addText(marker
                     ? [marker, { text: contentText, options: { color: COLORS.text } }]
                     : [{ text: contentText, options: { color: COLORS.text } }], {
-                    x: 0.8,
+                    x: isTemplate ? 0.78 : isModern ? 1.0 : 0.8,
                     y,
-                    w: SLIDE_W - 1.4,
+                    w: SLIDE_W - (isTemplate ? 1.56 : isModern ? 2 : 1.4),
                     h: item.height,
                     fontFace: typography.content.fontFace,
                     fontSize: typography.content.fontSize,
